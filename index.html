@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#16040b">
+  <title>Для тебя 🌹</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #100209; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      color: #ffe0e7;
+      background: radial-gradient(ellipse at 50% 43%, #3b0718 0%, #1a0610 42%, #090208 100%);
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .heading {
+      position: fixed; top: max(42px, calc(env(safe-area-inset-top) + 28px)); left: 0; right: 0;
+      text-align: center; letter-spacing: .08em; font-weight: 500; font-size: clamp(18px, 5vw, 25px);
+      color: #ffd1db; text-shadow: 0 0 8px #ff385f, 0 0 24px #a60036; pointer-events: none;
+    }
+    .sub {
+      position: fixed; bottom: max(30px, calc(env(safe-area-inset-bottom) + 18px)); left: 0; right: 0;
+      text-align: center; font-size: 12px; letter-spacing: .2em; color: rgba(255,190,205,.48); pointer-events: none;
+    }
+    .grain { position: fixed; inset: 0; pointer-events: none; opacity: .13; background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(255,90,120,.18) 4px); mix-blend-mode: screen; }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="Светящаяся красная роза с летящими частицами"></canvas>
+  <div class="heading">для тебя!</div>
+  <div class="sub">С ТЕПЛОМ ♥</div>
+  <div class="grain"></div>
+  <script>
+    (() => {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg) { tg.ready(); tg.expand(); }
+
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+      let W = 0, H = 0, DPR = 1, start = performance.now();
+      const particles = Array.from({length: 70}, (_, i) => ({
+        x: Math.random(), y: Math.random(), r: .5 + Math.random() * 2.2,
+        speed: 8 + Math.random() * 25, phase: Math.random() * Math.PI * 2,
+        alpha: .2 + Math.random() * .65
+      }));
+
+      function resize() {
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth; H = window.innerHeight;
+        canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+        canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+      window.addEventListener('resize', resize); resize();
+
+      function petal(x, y, angle, length, width, color, time, index) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle + Math.sin(time * .65 + index) * .035);
+        const grad = ctx.createLinearGradient(0, 0, 0, -length);
+        grad.addColorStop(0, '#4b0016');
+        grad.addColorStop(.28, color);
+        grad.addColorStop(.78, '#ef315b');
+        grad.addColorStop(1, '#ff7890');
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.bezierCurveTo(-width * .95, -length * .18, -width * .94, -length * .78, -width * .48, -length * .94);
+        ctx.quadraticCurveTo(0, -length * 1.12, width * .48, -length * .94);
+        ctx.bezierCurveTo(width * .94, -length * .78, width * .95, -length * .18, 0, 2);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.shadowColor = '#ff174d'; ctx.shadowBlur = 18;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,110,140,.72)'; ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -4); ctx.quadraticCurveTo(width * .15, -length * .48, 0, -length * .94);
+        ctx.strokeStyle = 'rgba(255,190,205,.30)'; ctx.lineWidth = .8; ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRose(cx, cy, time) {
+        const grow = Math.min(1, Math.max(0, (time - .2) / 1.5));
+        const ease = 1 - Math.pow(1 - grow, 3);
+        const pulse = 1 + Math.sin(time * 1.8) * .018;
+        const scale = Math.min(W / 440, H / 650) * .98 * (.72 + .28 * ease) * pulse;
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
+
+        const rings = [
+          {n: 13, r: 23, len: 150, w: 42, c: '#850020', turn: .04},
+          {n: 11, r: 16, len: 122, w: 37, c: '#a9002d', turn: .22},
+          {n: 9,  r: 10, len: 94,  w: 31, c: '#d01442', turn: .08},
+          {n: 7,  r: 3,  len: 67,  w: 25, c: '#ed2855', turn: .28}
+        ];
+        let idx = 0;
+        rings.forEach((ring, ri) => {
+          for (let i = 0; i < ring.n; i++) {
+            const a = i * Math.PI * 2 / ring.n + ring.turn + time * (ri % 2 ? .018 : -.014);
+            const x = Math.cos(a) * ring.r;
+            const y = Math.sin(a) * ring.r * .76;
+            petal(x, y, a, ring.len, ring.w, ring.c, time, idx++);
+          }
+        });
+
+        // Сворачивающиеся лепестки в сердцевине.
+        for (let k = 0; k < 8; k++) {
+          const r = 9 + k * 5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r, r * .78, time * .04 + k * .35, .2 + k * .42, Math.PI * 1.75 + k * .44);
+          ctx.strokeStyle = `rgba(255,${70 + k * 12},${108 + k * 8},${.85 - k * .06})`;
+          ctx.lineWidth = 2.4; ctx.shadowColor = '#ff174d'; ctx.shadowBlur = 10; ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function frame(now) {
+        const time = (now - start) / 1000;
+        ctx.clearRect(0, 0, W, H);
+        const cx = W * .5, cy = H * .45;
+        const halo = ctx.createRadialGradient(cx, cy, 5, cx, cy, Math.min(W, H) * .48);
+        halo.addColorStop(0, 'rgba(160,0,42,.22)');
+        halo.addColorStop(.45, 'rgba(80,0,25,.12)');
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+
+        // Летающие светящиеся частицы.
+        particles.forEach(p => {
+          const x = p.x * W + Math.sin(time * .7 + p.phase) * 13;
+          const y = (p.y * H - time * p.speed + H) % H;
+          const a = p.alpha * (.55 + .45 * Math.sin(time * 2 + p.phase));
+          ctx.beginPath(); ctx.arc(x, y, p.r * 3, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,25,66,${a * .09})`; ctx.fill();
+          ctx.beginPath(); ctx.arc(x, y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,125,150,${a})`; ctx.fill();
+        });
+
+        drawRose(cx, cy, time);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
